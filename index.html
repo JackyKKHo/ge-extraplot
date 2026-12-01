@@ -1,0 +1,453 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GE Extraplot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, warm and a little loud
+   IDEA the Grand Exchange interface: stone-brown panels, gold trim, yellow/white/green gp text
+   PICTURE the price chart itself, full width, with a hatched "unknown" zone you draw into
+   COLOUR dark umber ground, panel brown, GE gold, sky-blue guess, parchment actual line
+   TYPE Pixelify Sans for the title only + Inter for everything legible
+   LAYOUT header bar with modes and round pips; chart dominates; side panel with item and score (stacks under chart on phones) */
+:root{color-scheme:dark;--bg:#1d1812;--panel:#2e261c;--panel2:#3a3024;--edge:#5c4b34;--edge2:#7a6446;--ink:#f1e6cf;--mute:#b8a685;--gold:#ffb83f;--yellow:#ffff3c;--green:#3fd65a;--red:#ff5a4a;--blue:#6fd3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(circle at 20% 0%,#2a2118 0,transparent 60%)}
+.wrap{max-width:1240px;margin:0 auto;padding-block:16px 32px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.px{font-family:"Pixelify Sans",Inter,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:14px}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Pixelify Sans",sans-serif;margin:0;color:var(--gold);letter-spacing:-.01em;text-shadow:2px 2px 0 #000}
+h1 small{display:block;font:500 14px/1.3 Inter,sans-serif;color:var(--mute);text-shadow:none;letter-spacing:0;margin-top:4px}
+.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.tab{font:600 14px Inter,sans-serif;color:var(--mute);background:var(--panel);border:1px solid var(--edge);padding:9px 14px;border-radius:6px;cursor:pointer;min-height:40px}
+.tab:hover{color:var(--ink);border-color:var(--edge2)}
+.tab[aria-pressed=true]{background:var(--panel2);color:var(--gold);border-color:var(--gold)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+#mitem{display:none;align-items:center;gap:8px;font:700 16px Inter,sans-serif;color:var(--gold);width:100%}
+#mitem img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
+@media(max-width:860px){#mitem{display:flex}.fig .hint{font-size:12px;max-width:190px;top:auto;bottom:40px}}
+.box{background:linear-gradient(#352b20,#2a2219);border:2px solid var(--edge);border-radius:8px;box-shadow:inset 0 0 0 1px #000,inset 0 1px 0 #6b5638}
+.chartbox{padding:10px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 4px 10px}
+.pips{display:flex;gap:5px}
+.pip{width:26px;height:10px;border-radius:3px;background:#1a140e;border:1px solid var(--edge)}
+.pip.now{border-color:var(--gold)}
+.horizon{font-size:14px;color:var(--mute)}
+.horizon b{color:var(--ink);font-weight:600}
+.fig{position:relative;height:min(58vh,520px);min-height:300px;border-radius:6px;overflow:hidden;background:#15110c;border:1px solid #000;touch-action:none;cursor:crosshair}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;right:12px;top:12px;max-width:240px;font-size:13px;color:var(--ink);background:#000a;border:1px solid var(--edge);padding:6px 10px;border-radius:6px;pointer-events:none}
+.actions{display:flex;gap:8px;padding:10px 2px 0;flex-wrap:wrap;align-items:center}
+.btn{font:700 15px Inter,sans-serif;padding:10px 18px;min-height:44px;border-radius:6px;border:2px solid #000;cursor:pointer;color:#1d1300;background:linear-gradient(#ffd27a,#e89a1c);box-shadow:inset 0 1px 0 #fff8,0 2px 0 #000}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
+.btn.ghost{background:var(--panel2);color:var(--ink);border-color:var(--edge2);box-shadow:none;font:600 14px Inter,sans-serif}
+.msg{font-size:14px;color:var(--mute);margin-left:auto}
+.side{display:flex;flex-direction:column;gap:14px}
+.item{padding:14px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;align-items:center}
+.icon{width:56px;height:56px;display:grid;place-items:center;background:#1a140e;border:1px solid var(--edge);border-radius:6px;font:700 28px "Pixelify Sans";color:var(--edge2)}
+.icon img{image-rendering:pixelated;max-width:44px;max-height:44px}
+.iname{font:700 19px/1.2 Inter,sans-serif;color:var(--gold)}
+.imeta{font-size:13px;color:var(--mute)}
+.examine{grid-column:1/-1;font-size:13px;color:var(--mute);font-style:italic;margin-top:6px}
+.score{padding:14px}
+.score h2{font:700 15px Inter,sans-serif;margin:0 0 8px;color:var(--ink)}
+.big{font:800 40px/1 Inter,sans-serif;letter-spacing:-.02em;color:var(--yellow);text-shadow:2px 2px 0 #000;font-variant-numeric:tabular-nums}
+.big span{font-size:18px;color:var(--mute);text-shadow:none}
+.rows{display:grid;grid-template-columns:auto auto;gap:4px 12px;margin-top:10px;font-size:14px}
+.rows dt{color:var(--mute)}
+.rows dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--green)}.down{color:var(--red)}
+.hist{display:grid;gap:5px;margin-top:10px}
+.hrow{display:grid;grid-template-columns:20px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:13px}
+.track{height:12px;background:#1a140e;border:1px solid var(--edge);border-radius:3px;overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--yellow))}
+.hrow b{text-align:right;font-variant-numeric:tabular-nums}
+.share{margin-top:10px;white-space:pre-wrap;font:15px/1.4 ui-monospace,Consolas,monospace;background:#15110c;border:1px solid var(--edge);border-radius:6px;padding:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+input[type=text]{font:16px Inter;background:#15110c;color:var(--ink);border:1px solid var(--edge2);border-radius:6px;padding:9px 10px;width:9em;min-height:44px}
+label.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);cursor:pointer}
+label.tog input{width:18px;height:18px;accent-color:var(--gold)}
+details{margin-top:14px;font-size:14px;color:var(--mute)}
+details summary{cursor:pointer;color:var(--ink)}
+a{color:var(--gold)}
+footer{margin-top:18px;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>GE Extraplot<small>See an item's GE price up to a cutoff, then draw the rest of its life to today.</small></h1>
+    <nav class="tabs" aria-label="Mode">
+      <button class="tab" id="t-daily" data-mode="daily">Daily</button>
+      <button class="tab" id="t-practice" data-mode="practice">Practice</button>
+      <button class="tab" id="t-challenge" data-mode="challenge">Challenge</button>
+    </nav>
+  </header>
+
+  <div class="game">
+    <section class="box chartbox">
+      <div class="bar">
+        <div id="mitem"></div>
+        <div class="pips" id="pips"></div>
+        <div class="horizon" id="horizon"></div>
+      </div>
+      <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint">Draw across the shaded zone. Push against the top or bottom edge to stretch the axis.</div></div>
+      <div class="actions">
+        <button class="btn" id="lock" disabled>Lock in guess</button>
+        <button class="btn ghost" id="clear" title="Esc">Clear</button>
+        <button class="btn ghost" id="skip" hidden>Skip item</button>
+        <button class="btn" id="next" hidden>Next item</button>
+        <span class="msg" id="msg"></span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="box item" id="itembox"></div>
+      <div class="box score" id="scorebox"></div>
+      <div class="box score" id="extrabox"></div>
+    </aside>
+  </div>
+
+  <details>
+    <summary>How scoring works</summary>
+    <p>You see an item's whole GE price history, from when it was first recorded (records begin March 2015) up to a random cutoff. Draw how the price moved from there to today. Each round is worth up to 1,000 points: <code>1000 × e<sup>−err/tol</sup></code>, where <em>err</em> is your average log-error against the real price, day by day, and <em>tol</em> grows with the horizon (about 15% for a 1-year horizon, 25% for 4 years). The "flat line" score shows what you would get by guessing that nothing changes. Beat it. Daily puzzles are the same for everyone and change at midnight UTC. Blind mode hides the item until the reveal. Dotted markers show major content releases. Keys: Enter locks in or moves on, Esc clears, L toggles log scale.</p>
+  </details>
+  <footer>Prices: OSRS Wiki / Weird Gloop GE history, 2-day resolution, snapshot <span id="built"></span>. Not affiliated with Jagex.</footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+{
+const D = window.GE_DATA || {items: []};
+const ITEMS = D.items;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function dur(d){return d<365?Math.round(d/30.4)+' months':(d/365).toFixed(1).replace(/\.0$/,'')+' years'}
+const RECORD_START = ITEMS.length ? Math.min(...ITEMS.map(i=>i.d0)) : 0;
+// Major content releases, drawn as markers (month accuracy).
+const EVENTS = [['2017-01-05','Chambers of Xeric'],['2019-06-06','Theatre of Blood'],['2022-01-05','Nex'],['2022-08-24','Tombs of Amascut'],['2023-07-26','Desert Treasure II'],['2024-03-20','Varlamore'],['2025-11-19','Sailing']]
+  .map(([d,n])=>({day:Math.floor(Date.parse(d)/864e5), n}));
+const ROUNDS = 5;
+const C = {bg:'#15110c', grid:'#2c2419', axis:'#b8a685', gold:'#ffb83f', blue:'#6fd3ff', actual:'#f4ead5', hatch:'#2a2014', red:'#ff5a4a'};
+
+// ---------- utils ----------
+function hashStr(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rngFrom(seed){let a=hashStr(String(seed));return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function fmt(v){v=Math.round(v);const a=Math.abs(v);
+  if(a>=1e9)return (v/1e9).toFixed(2)+'B';if(a>=1e7)return (v/1e6).toFixed(1)+'M';if(a>=1e6)return (v/1e6).toFixed(2)+'M';
+  if(a>=1e5)return Math.round(v/1e3)+'K';if(a>=1e4)return (v/1e3).toFixed(1)+'K';return v.toLocaleString('en-GB')}
+const gpColor = v => v>=1e7 ? '#3fd65a' : v>=1e5 ? '#ffffff' : '#ffff3c';
+const dayDate = d => new Date(d*86400000);
+const fmtDate = (d, long) => dayDate(d).toLocaleDateString('en-GB', long ? {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'} : {month:'short',year:'2-digit',timeZone:'UTC'});
+const todayKey = () => new Date().toISOString().slice(0,10);
+const dailyNo = () => Math.floor((Date.parse(todayKey()) - Date.parse('2026-12-01'))/86400000) + 1;
+const pct = (a,b) => (b/a - 1)*100;
+const sgn = x => (x>=0?'+':'') + x.toFixed(1) + '%';
+function load(){try{return JSON.parse(localStorage.getItem('gex-v2'))||{}}catch(e){return {}}}
+function save(){try{localStorage.setItem('gex-v2', JSON.stringify(store))}catch(e){}}
+const store = Object.assign({daily:{}, practice:{n:0,sum:0,best:0}, blind:false}, load());
+
+// ---------- round generation ----------
+function genRound(rng, used){
+  for(let t=0;t<600;t++){
+    const it = ITEMS[Math.floor(rng()*ITEMS.length)];
+    if(!it || used.has(it.id)) continue;
+    const pts = it.p, N = pts.length;
+    if(N < 300 || pts.some(v => !v || v<=0)) continue;
+    if(new Set(pts).size < N*0.2) continue;
+    const S = Math.round(N*(0.45 + rng()*0.35)), H = N - S;
+    const hid = pts.slice(S-1), lr = Math.log(Math.max(...hid)/Math.min(...hid));
+    if(lr < 0.1) continue;
+    used.add(it.id);
+    const sc = {show: S*2, hide: H*2, label: dur(S*2), hl: dur(H*2)};
+    return {item: it, sc, S, H, start: 0, pts, d0: it.d0};
+  }
+  return null;
+}
+function roundsFor(seed, n){const r=rngFrom(seed),u=new Set(),out=[];for(let i=0;i<n;i++){const x=genRound(r,u);if(x)out.push(x)}return out}
+
+// ---------- scoring ----------
+function tolFor(sc){return 0.05 + 0.1*Math.sqrt(sc.hide/365)}
+function scoreGuess(R, g){
+  let e=0, ef=0; const anchor=R.pts[R.S-1];
+  for(let k=1;k<=R.H;k++){const a=R.pts[R.S-1+k];e+=Math.abs(Math.log(g[k]/a));ef+=Math.abs(Math.log(anchor/a))}
+  e/=R.H; ef/=R.H; const tol=tolFor(R.sc);
+  return {pts: Math.round(1000*Math.exp(-e/tol)), flat: Math.round(1000*Math.exp(-ef/tol)), err: e};
+}
+const tile = p => p>=800?'🟩':p>=500?'🟨':p>=250?'🟧':'🟥';
+
+// ---------- game state ----------
+let G = null;      // {mode, seed, rounds, idx, results}
+let guess = [];    // length H+1, null where undrawn
+let phase = 'draw';
+let view = null;   // {lo, hi} y range
+let anim = null;
+
+function startMode(mode, seed){
+  if(mode==='daily') seed = 'daily-' + todayKey();
+  if(mode==='practice') seed = seed || 'p-' + Math.random().toString(36).slice(2,8);
+  if(mode==='challenge' && !seed){G={mode,seed:null,rounds:[],idx:0,results:[]};renderTabs();renderChallengeEntry();return}
+  const n = mode==='practice' ? 200 : ROUNDS;
+  G = {mode, seed, rounds: roundsFor(seed, n), idx: 0, results: []};
+  if(mode==='daily' && store.daily[todayKey()]){ G.results = store.daily[todayKey()].res; G.idx = G.results.length; }
+  renderTabs();
+  if(G.mode!=='practice' && G.idx>=G.rounds.length){ phase='done'; G.idx=G.rounds.length-1; setupRound(true); renderFinal(); return }
+  setupRound();
+}
+function cur(){return G.rounds[G.idx]}
+function setupRound(silent){
+  const R = cur(); guess = new Array(R.H+1).fill(null); guess[0] = R.pts[R.S-1];
+  if(!silent) phase='draw';
+  initView();
+  if(silent){ const res=G.results[G.idx]; if(res&&res.g){guess=res.g} phase='done'; fitActual(true) }
+  $('hint').hidden = phase!=='draw'; $('lock').disabled = true; $('lock').hidden = phase!=='draw'; $('clear').hidden = phase!=='draw';
+  $('skip').hidden = !(G.mode==='practice'&&phase==='draw');
+  $('next').hidden = true; $('msg').textContent = '';
+  renderPips(); renderItem(); renderScore(); renderExtra(); draw();
+}
+function initView(){
+  const R=cur(), shown = R.pts.slice(0, R.S), lo=Math.min(...shown), hi=Math.max(...shown), last=shown[shown.length-1];
+  if(store.log){ view = {lo: Math.max(1, lo/1.2), hi: hi*1.2}; return }
+  const pad = Math.max((hi-lo)*0.15, last*0.05);
+  view = {lo: Math.max(0, lo - pad), hi: hi + pad};
+}
+function fitActual(instant){
+  const R=cur(); const all=[...R.pts, ...guess.filter(v=>v)];
+  const lo=Math.min(...all), hi=Math.max(...all), pad=(hi-lo)*0.1||hi*0.1;
+  const to=store.log?{lo:Math.max(1,lo/1.15),hi:hi*1.15}:{lo:Math.max(0,lo-pad), hi:hi+pad};
+  if(instant){view=to;anim={t:1};return}
+  const from={...view}, t0=performance.now(), dur=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:1300;
+  anim={t:0};
+  const step=now=>{const t=Math.min(1,(now-t0)/dur),e=1-(1-t)**3;anim.t=t;view={lo:from.lo+(to.lo-from.lo)*Math.min(1,e*1.6),hi:from.hi+(to.hi-from.hi)*Math.min(1,e*1.6)};draw();if(t<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+
+// ---------- canvas ----------
+const fig=$('fig'), cv=$('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,M={l:12,r:70,t:16,b:30}, hover=null;
+function resize(){const r=fig.getBoundingClientRect(),dpr=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);M.r=W<520?58:70;draw()}
+const ro=new ResizeObserver(resize); ro.observe(fig);
+function X(i){const R=cur();return M.l+i/(R.S+R.H-1)*(W-M.l-M.r)}
+const tr=v=>store.log?Math.log(Math.max(v,1)):v, itr=u=>store.log?Math.exp(u):u;
+function Y(v){const a=tr(view.lo),b=tr(view.hi);return M.t+(1-(tr(v)-a)/(b-a))*(H-M.t-M.b)}
+function Yinv(y){const a=tr(view.lo),b=tr(view.hi);return itr(a+(1-(y-M.t)/(H-M.t-M.b))*(b-a))}
+function yTicks(n){
+  if(!store.log)return niceTicks(view.lo,view.hi,n);
+  let out=[];for(let k=Math.floor(Math.log10(Math.max(view.lo,1)));k<=Math.ceil(Math.log10(view.hi));k++)for(const m of [1,2,5]){const v=m*10**k;if(v>=view.lo&&v<=view.hi)out.push(v)}
+  if(out.length>n+2)out=out.filter(v=>String(v)[0]==='1');
+  return out.length>=3?out:niceTicks(view.lo,view.hi,n);
+}
+function niceTicks(lo,hi,n){const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),f=raw/p,step=(f<1.5?1:f<3?2:f<7?5:10)*p,out=[];for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)out.push(v);return out}
+function line(arr, i0, color, width, dash, upto){
+  ctx.beginPath();let started=false;
+  for(let k=0;k<arr.length;k++){if(upto!=null&&k>upto)break;const v=arr[k];if(v==null){started=false;continue}const x=X(i0+k),y=Y(v);started?ctx.lineTo(x,y):ctx.moveTo(x,y);started=true}
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash||[]);ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();ctx.setLineDash([]);
+}
+function draw(){
+  if(!G||!G.rounds.length||!W)return; const R=cur(); const N=R.S+R.H;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const xs=X(R.S-1), xe=X(N-1);
+  // hidden zone hatch
+  ctx.save();ctx.beginPath();ctx.rect(xs,M.t,xe-xs,H-M.t-M.b);ctx.clip();ctx.fillStyle='#1c160f';ctx.fillRect(xs,0,xe-xs,H);
+  ctx.strokeStyle=C.hatch;ctx.lineWidth=6;for(let x=xs-H;x<xe+H;x+=18){ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x+H,0);ctx.stroke()}
+  if(phase==='draw'&&guess.filter(v=>v!=null).length<2){ctx.fillStyle='#4a3b28';ctx.font='700 '+Math.min(120,(xe-xs)*0.7)+'px "Pixelify Sans"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',(xs+xe)/2,(M.t+H-M.b)/2)}
+  ctx.restore();
+  // grid + y labels
+  ctx.font='600 12px Inter, sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
+  for(const v of yTicks(W<520?4:6)){const y=Y(v);if(y<M.t||y>H-M.b)continue;ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(M.l,y);ctx.lineTo(W-M.r,y);ctx.stroke();ctx.fillStyle=gpColor(v);ctx.fillText(fmt(v),W-M.r+8,y)}
+  // x labels
+  ctx.fillStyle=C.axis;ctx.textBaseline='top';const nx=W<520?3:6;
+  for(let j=0;j<=nx;j++){const i=Math.round(j*(N-1)/nx),x=X(i);ctx.textAlign=j===0?'left':j===nx?'right':'center';ctx.fillText(fmtDate(R.d0+i*2),x,H-M.b+8);ctx.strokeStyle=C.grid;ctx.beginPath();ctx.moveTo(x,H-M.b);ctx.lineTo(x,H-M.b+4);ctx.stroke()}
+  // content release markers (only up to the cutoff until the reveal)
+  ctx.font='12px Inter';let ev=0;
+  for(const e of EVENTS){const i=(e.day-R.d0)/2;if(i<0||i>N-1||(phase==='draw'&&i>R.S-1))continue;const x=X(i);
+    ctx.strokeStyle='rgba(122,100,70,.7)';ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(x,M.t);ctx.lineTo(x,H-M.b);ctx.stroke();ctx.setLineDash([]);
+    const t=e.n,tw=ctx.measureText(t).width+8,ly=M.t+2+(ev++%3)*18,lx=x+tw+2>W-M.r?x-tw-2:x+2;
+    ctx.fillStyle='rgba(21,17,12,.85)';ctx.fillRect(lx,ly,tw,16);ctx.fillStyle=C.axis;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,lx+4,ly+8)}
+  // shown area + line
+  const shown=R.pts.slice(0,R.S);
+  const g=ctx.createLinearGradient(0,M.t,0,H-M.b);g.addColorStop(0,'rgba(255,184,63,.28)');g.addColorStop(1,'rgba(255,184,63,0)');
+  ctx.beginPath();shown.forEach((v,k)=>k?ctx.lineTo(X(k),Y(v)):ctx.moveTo(X(k),Y(v)));ctx.lineTo(X(R.S-1),H-M.b);ctx.lineTo(X(0),H-M.b);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  line(shown,0,C.gold,2.5);
+  // reveal
+  const actual=R.pts.slice(R.S-1);
+  if(phase!=='draw'){
+    const upto=Math.floor((anim?anim.t:1)*R.H);
+    // error band
+    ctx.beginPath();for(let k=0;k<=upto;k++)k?ctx.lineTo(X(R.S-1+k),Y(guess[k])):ctx.moveTo(X(R.S-1),Y(guess[0]));for(let k=upto;k>=0;k--)ctx.lineTo(X(R.S-1+k),Y(actual[k]));ctx.closePath();ctx.fillStyle='rgba(255,90,74,.18)';ctx.fill();
+    ctx.strokeStyle='rgba(184,166,133,.45)';ctx.lineWidth=1.5;ctx.setLineDash([2,6]);ctx.beginPath();ctx.moveTo(xs,Y(actual[0]));ctx.lineTo(xe,Y(actual[0]));ctx.stroke();ctx.setLineDash([]);
+    line(guess,R.S-1,C.blue,2.5,[6,5]);
+    line(actual,R.S-1,C.actual,3,null,upto);
+    if(upto>=R.H){const v=actual[R.H],x=X(N-1),y=Y(v);ctx.fillStyle=C.actual;ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();label(x,y,fmt(v),C.actual,'#000');const gv=guess[R.H];label(X(N-1),Y(gv),fmt(gv),C.blue,'#000')}
+  } else {
+    line(guess,R.S-1,C.blue,3);
+  }
+  // anchor dot
+  const lv=shown[R.S-1];ctx.fillStyle=C.gold;ctx.beginPath();ctx.arc(xs,Y(lv),5,0,7);ctx.fill();
+  if(phase==='draw')label(xs,Y(lv),fmt(lv),C.gold,'#000',true);
+  // hover
+  if(hover){const {x,y}=hover;ctx.strokeStyle='rgba(241,230,207,.35)';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x,M.t);ctx.lineTo(x,H-M.b);ctx.moveTo(M.l,y);ctx.lineTo(W-M.r,y);ctx.stroke();ctx.setLineDash([]);
+    const i=Math.max(0,Math.min(N-1,Math.round((x-M.l)/(W-M.l-M.r)*(N-1))));
+    const inHidden=i>=R.S; let txt;
+    if(inHidden&&phase==='draw')txt=fmtDate(R.d0+i*2,true)+' · '+fmt(Yinv(y));
+    else{const v=R.pts[i];txt=fmtDate(R.d0+i*2,true)+' · '+(i<R.S||phase!=='draw'?Math.round(v).toLocaleString('en-GB')+' gp':'?')}
+    ctx.font='13px Inter';const tw=ctx.measureText(txt).width+16;let tx=Math.min(W-M.r-tw,Math.max(M.l,x+10)),ty=Math.max(M.t,y-34);
+    ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillRect(tx,ty,tw,24);ctx.fillStyle='#f1e6cf';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,tx+8,ty+12)}
+}
+function label(x,y,t,fg,bg,left){ctx.font='700 12px Inter, sans-serif';const w=ctx.measureText(t).width+10;const lx=left?x-w-8:Math.min(x+8,W-w-2);const ly=Math.max(M.t,Math.min(H-M.b-20,y-10));ctx.fillStyle=bg;ctx.globalAlpha=.75;ctx.fillRect(lx,ly,w,20);ctx.globalAlpha=1;ctx.fillStyle=fg;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,lx+5,ly+10)}
+
+// ---------- drawing input ----------
+let drawing=false, lastK=null, lastV=null;
+function pos(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function paint(p){
+  const R=cur(); const dx=(W-M.l-M.r)/(R.S+R.H-1); let k=Math.round((p.x-X(R.S-1))/dx);
+  if(k<1){ if(lastK==null) return; k=1 }
+  const edge=8, grow=store.log?1.04:0.04*(view.hi-view.lo);
+  if(p.y<M.t+edge) view.hi=store.log?view.hi*grow:view.hi+grow;
+  else if(p.y>H-M.b-edge&&view.lo>(store.log?1:0)) view.lo=store.log?Math.max(1,view.lo/grow):Math.max(0,view.lo-grow);
+  k=Math.min(R.H,k); const v=Math.max(view.lo*0.5+1,Math.max(1,Yinv(Math.max(M.t,Math.min(H-M.b,p.y)))));
+  if(lastK!=null&&lastK!==k){const a=Math.min(lastK,k),b=Math.max(lastK,k);for(let j=a;j<=b;j++){const t=(j-lastK)/(k-lastK);guess[j]=lastV+(v-lastV)*t}}
+  else guess[k]=v;
+  lastK=k;lastV=v;
+  const drawn=guess.map((v,i)=>v!=null&&i>0?i:-1).filter(i=>i>0);
+  const ok=drawn.length&&Math.max(...drawn)>=R.H*0.8;
+  $('lock').disabled=!ok; $('hint').hidden=true;
+  $('msg').textContent=ok?'':'Keep going to the right edge';
+}
+cv.addEventListener('pointerdown',e=>{if(phase!=='draw')return;drawing=true;lastK=null;cv.setPointerCapture(e.pointerId);hover=pos(e);paint(hover);draw()});
+cv.addEventListener('pointermove',e=>{hover=pos(e);if(drawing)paint(hover);draw()});
+cv.addEventListener('pointerup',()=>{drawing=false;lastK=null});
+cv.addEventListener('pointerleave',()=>{if(!drawing){hover=null;draw()}});
+function completeGuess(){
+  const R=cur(); const g=guess.slice(); let prev=0;
+  for(let k=1;k<=R.H;k++){ if(g[k]!=null){ for(let j=prev+1;j<k;j++)g[j]=g[prev]+(g[k]-g[prev])*(j-prev)/(k-prev); prev=k } }
+  for(let k=prev+1;k<=R.H;k++)g[k]=g[prev];
+  return g;
+}
+$('clear').onclick=()=>{setupRound()};
+$('lock').onclick=()=>{
+  if(phase!=='draw')return; guess=completeGuess(); phase='reveal';
+  const s=scoreGuess(cur(),guess); G.results[G.idx]={...s,g:guess.map(v=>Math.round(v))};
+  if(G.mode==='daily'){store.daily[todayKey()]={res:G.results};save()}
+  if(G.mode==='practice'){store.practice.n++;store.practice.sum+=s.pts;store.practice.best=Math.max(store.practice.best,s.pts);save()}
+  $('lock').hidden=true;$('clear').hidden=true;$('hint').hidden=true;$('skip').hidden=true;
+  const last=G.mode!=='practice'&&G.idx>=G.rounds.length-1;
+  $('next').hidden=false;$('next').textContent=last?'See results':'Next item';
+  fitActual(); renderPips(); renderItem(); renderScore(); renderExtra();
+};
+$('skip').onclick=()=>{if(G.mode!=='practice'||phase!=='draw')return;G.rounds.splice(G.idx,1);if(G.idx>=G.rounds.length)G.rounds.push(...roundsFor(G.seed+'-s'+Date.now(),50));setupRound()};
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const vis=id=>!$(id).hidden&&!$(id).disabled;
+  if(e.key==='Enter'){if(vis('lock'))$('lock').click();else if(vis('next'))$('next').click();else return;e.preventDefault()}
+  else if((e.key==='Escape'||e.key==='Backspace')&&phase==='draw'&&vis('clear')){$('clear').click();e.preventDefault()}
+  else if(e.key==='l'||e.key==='L'){const c=$('logsc');if(c){c.checked=!c.checked;c.dispatchEvent(new Event('change'))}}
+});
+$('next').onclick=()=>{
+  if(G.mode!=='practice'&&G.idx>=G.rounds.length-1){phase='done';$('next').hidden=true;renderFinal();return}
+  G.idx++; if(G.mode==='practice'&&G.idx>=G.rounds.length)G.rounds.push(...roundsFor(G.seed+'-'+G.idx,50));
+  setupRound();
+};
+
+// ---------- panels ----------
+function renderTabs(){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===G.mode))}
+function renderPips(){
+  const n=G.mode==='practice'?0:G.rounds.length;
+  $('pips').innerHTML=Array.from({length:n},(_, i)=>{const r=G.results[i];const c=r?(r.pts>=800?'#3fd65a':r.pts>=500?'#ffe14a':r.pts>=250?'#ff9a3c':'#ff5a4a'):'';return `<span class="pip${i===G.idx&&phase==='draw'?' now':''}" style="${c?'background:'+c:''}" title="Round ${i+1}"></span>`}).join('');
+  const R=cur(); const roundTxt=G.mode==='practice'?`Practice #${G.idx+1}`:`Round ${G.idx+1} of ${G.rounds.length}`;
+  const since=R.d0<=RECORD_START+3?`records began ${fmtDate(R.d0)}`:`listed ${fmtDate(R.d0)}`;
+  $('horizon').innerHTML=`${roundTxt} · ${since} · Shown <b>${R.sc.label}</b> · Predict <b>${R.sc.hl}</b> to ${fmtDate(R.d0+(R.S+R.H-1)*2)}`;
+}
+function renderItem(){
+  const R=cur(), it=R.item, hide=store.blind&&phase==='draw';
+  const wiki=`https://prices.runescape.wiki/osrs/item/${it.id}`;
+  $('itembox').innerHTML=`<div class="icon">${hide||!it.i?'?':`<img alt="" src="${esc(it.i)}">`}</div>
+    <div><div class="iname">${hide?'Mystery item':esc(it.n)}</div><div class="imeta">${hide?'Blind mode':`${it.m?'Members':'Free-to-play'}${it.lim?' · buy limit '+it.lim.toLocaleString('en-GB'):''}`}</div></div>
+    ${hide?'':`<div class="examine">"${esc(it.ex)}"</div>`}
+    ${phase!=='draw'?`<div class="examine" style="font-style:normal"><a href="${wiki}" target="_blank" rel="noopener">Full price history on the wiki</a></div>`:''}
+    <label class="tog" style="grid-column:1/-1;margin-top:8px"><input type="checkbox" id="blind" ${store.blind?'checked':''}> Blind mode (hide the item)</label>
+    <label class="tog" style="grid-column:1/-1"><input type="checkbox" id="logsc" ${store.log?'checked':''}> Log price scale</label>`;
+  $('mitem').innerHTML=hide?'Mystery item':`${it.i?`<img alt="" src="${esc(it.i)}">`:''}<span>${esc(it.n)}</span>`;
+  $('blind').onchange=e=>{store.blind=e.target.checked;save();renderItem()};
+  $('logsc').onchange=e=>{store.log=e.target.checked;save();if(phase==='draw')initView();else fitActual(true);draw()};
+}
+function renderScore(){
+  const R=cur(), r=G.results[G.idx], b=$('scorebox');
+  if(phase==='draw'||!r){
+    const last=R.pts[R.S-1], first=R.pts[0];
+    b.innerHTML=`<h2>Last known price</h2><div class="big" style="color:${gpColor(last)}">${fmt(last)}</div>
+      <dl class="rows"><dt>Date</dt><dd>${fmtDate(R.d0+(R.S-1)*2,true)}</dd><dt>Change over ${R.sc.label}</dt><dd class="${last>=first?'up':'down'}">${sgn(pct(first,last))}</dd>
+      <dt>Range shown</dt><dd>${fmt(Math.min(...R.pts.slice(0,R.S)))} – ${fmt(Math.max(...R.pts.slice(0,R.S)))}</dd></dl>`;
+    return;
+  }
+  const a0=R.pts[R.S-1], a1=R.pts[R.S+R.H-1], g1=r.g[R.H];
+  const beat=r.pts-r.flat;
+  b.innerHTML=`<h2>Round score</h2><div class="big">${r.pts}<span> / 1000</span></div>
+    <dl class="rows"><dt>Actual on ${fmtDate(R.d0+(R.S+R.H-1)*2,true)}</dt><dd class="${a1>=a0?'up':'down'}">${fmt(a1)} (${sgn(pct(a0,a1))})</dd>
+    <dt>Your end price</dt><dd style="color:var(--blue)">${fmt(g1)} (${sgn(pct(a0,g1))})</dd>
+    <dt>Average miss</dt><dd>${((Math.exp(r.err)-1)*100).toFixed(1)}%</dd>
+    <dt>Direction call</dt><dd>${(g1>=a0)===(a1>=a0)?'<span class="up">Correct</span>':'<span class="down">Wrong</span>'}</dd>
+    <dt>Flat-line guess</dt><dd>${r.flat} <span class="${beat>=0?'up':'down'}">(${beat>=0?'you +':'you '}${beat})</span></dd>
+    ${extreme(R,1)}${extreme(R,-1)}</dl>`;
+  if(phase==='reveal'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const el=b.querySelector('.big'),t0=performance.now();
+    const tick=now=>{const t=Math.min(1,(now-t0)/1100);el.firstChild.nodeValue=String(Math.round(r.pts*(1-(1-t)**3)));if(t<1)requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  }
+}
+function extreme(R,dir){
+  let bi=R.S;for(let i=R.S;i<R.S+R.H;i++)if(dir>0?R.pts[i]>R.pts[bi]:R.pts[i]<R.pts[bi])bi=i;
+  return `<dt>${dir>0?'High':'Low'} after cutoff</dt><dd>${fmt(R.pts[bi])} <span class="imeta">${fmtDate(R.d0+bi*2)}</span></dd>`;
+}
+function total(){return G.results.reduce((s,r)=>s+(r?r.pts:0),0)}
+function renderExtra(){
+  const b=$('extrabox');
+  if(G.mode==='practice'){const p=store.practice;
+    b.innerHTML=`<h2>Practice</h2><dl class="rows"><dt>Rounds played</dt><dd>${p.n}</dd><dt>Average</dt><dd>${p.n?Math.round(p.sum/p.n):'–'}</dd><dt>Best round</dt><dd>${p.best||'–'}</dd><dt>This session</dt><dd>${total().toLocaleString('en-GB')}</dd></dl>
+    <div class="row"><button class="btn ghost" id="mkchal">Make a 5-item challenge</button></div><div id="chalout"></div>`;
+    $('mkchal').onclick=()=>{const code=Math.random().toString(36).slice(2,8);$('chalout').innerHTML=`<div class="share">Challenge code: ${code}</div><p class="imeta">Friends enter it under Challenge, or open this page with #c-${code} on the end. </p><div class="row"><button class="btn ghost" id="playchal">Play it now</button></div>`;$('playchal').onclick=()=>{location.hash='c-'+code}};
+    return}
+  const done=G.results.filter(Boolean).length;
+  b.innerHTML=`<h2>${G.mode==='daily'?'Daily #'+dailyNo():'Challenge '+esc(G.seed)}</h2><div class="big">${total().toLocaleString('en-GB')}<span> / ${(G.rounds.length*1000).toLocaleString('en-GB')}</span></div><p class="imeta">${done} of ${G.rounds.length} rounds played${G.mode==='daily'?' · new puzzle at midnight UTC':''}</p>`;
+}
+function shareText(){
+  const head=G.mode==='daily'?`GE Extraplot #${dailyNo()}`:`GE Extraplot challenge ${G.seed}`;
+  return `${head}${store.blind?' (blind)':''}\n${total().toLocaleString('en-GB')}/${G.rounds.length*1000}\n${G.results.map(r=>tile(r.pts)).join('')}${shareLink()}`;
+}
+function shareLink(){try{if(window.top===window&&/^https?:/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)){const u=location.origin+location.pathname;return '\n'+(G.mode==='challenge'?u+'#c-'+G.seed:u)}}catch(e){}return ''}
+function streak(){let s=0,d=new Date(todayKey());for(;;){const k=d.toISOString().slice(0,10);if(store.daily[k]&&store.daily[k].res.length>=ROUNDS){s++;d.setUTCDate(d.getUTCDate()-1)}else break}return s}
+function renderFinal(){
+  const rows=G.rounds.map((R,i)=>{const r=G.results[i]||{pts:0};return `<button class="hrow" data-i="${i}" style="all:unset;display:grid;grid-template-columns:20px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:13px;cursor:pointer" title="${esc(R.item.n)}">${tile(r.pts)}<span><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${store.blind&&false?'':esc(R.item.n)}</span><span class="track" style="display:block"><span class="fill" style="display:block;width:${r.pts/10}%"></span></span></span><b>${r.pts}</b></button>`}).join('');
+  const days=Object.values(store.daily).filter(d=>d.res.length>=ROUNDS).map(d=>d.res.reduce((s,r)=>s+r.pts,0));
+  $('extrabox').innerHTML=`<h2>${G.mode==='daily'?'Daily #'+dailyNo()+' complete':'Challenge complete'}</h2><div class="big">${total().toLocaleString('en-GB')}<span> / ${G.rounds.length*1000}</span></div>
+    <div class="hist">${rows}</div>
+    <div class="share" id="sharetxt">${esc(shareText())}</div>
+    <div class="row"><button class="btn" id="copy">Copy result</button><button class="btn ghost" id="topr">Keep practising</button></div>
+    ${G.mode==='daily'?`<dl class="rows"><dt>Days played</dt><dd>${days.length}</dd><dt>Streak</dt><dd>${streak()}</dd><dt>Best day</dt><dd>${days.length?Math.max(...days).toLocaleString('en-GB'):'–'}</dd><dt>Average day</dt><dd>${days.length?Math.round(days.reduce((a,b)=>a+b,0)/days.length).toLocaleString('en-GB'):'–'}</dd></dl>`:''}`;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText());$('copy').textContent='Copied'}catch(e){$('copy').textContent='Select the text above';const r=document.createRange();r.selectNodeContents($('sharetxt'));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
+  $('topr').onclick=()=>{location.hash='';startMode('practice')};
+  document.querySelectorAll('.hrow').forEach(b=>b.onclick=()=>{G.idx=+b.dataset.i;setupRound(true);renderFinal()});
+  $('msg').textContent='Tap a round to review it.';
+}
+function renderChallengeEntry(){
+  $('pips').innerHTML='';$('horizon').textContent='Enter a code to play the same five items as a friend.';
+  ['lock','clear','next'].forEach(i=>$(i).hidden=true);$('hint').hidden=true;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  $('itembox').innerHTML=`<form id="cform" style="grid-column:1/-1"><label for="ccode" class="iname" style="display:block;margin-bottom:8px">Challenge code</label><div class="row" style="margin-top:0"><input type="text" id="ccode" maxlength="24" placeholder="e.g. k3x9qa" autocomplete="off"><button class="btn">Play</button></div><p class="imeta">Make a code from Practice, or play this random one: <a href="#c-${Math.random().toString(36).slice(2,8)}">new challenge</a>.</p></form>`;
+  $('cform').onsubmit=e=>{e.preventDefault();const c=$('ccode').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');if(c)location.hash='c-'+c};
+  $('scorebox').innerHTML='<h2>How challenges work</h2><p class="imeta">Same code, same five items, same windows. Compare totals with whoever sent it.</p>';$('extrabox').innerHTML='';
+}
+
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{const m=b.dataset.mode;if(location.hash)history.replaceState(null,'',location.pathname+location.search);startMode(m)});
+function route(){const m=location.hash.match(/^#c-([a-z0-9-]{1,24})$/);if(m)startMode('challenge',m[1]);else if(location.hash==='#practice')startMode('practice');else startMode('daily')}
+window.addEventListener('hashchange',route);
+$('built').textContent=D.built?new Date(D.built).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+window.claude?.hot?.snapshot?.(()=>({mode:G&&G.mode,seed:G&&G.seed}));
+const start=d=>{if(!ITEMS.length){$('horizon').textContent='Price data failed to load.';return} if(d&&d.mode&&d.mode!=='daily'&&d.seed)startMode(d.mode,d.seed);else route()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
