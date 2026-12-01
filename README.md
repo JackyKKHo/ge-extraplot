@@ -1,4 +1,4 @@
-# GE Extraplot
+# Chartscape
 
 A daily guessing game: see an Old School RuneScape item's Grand Exchange price history up to a
 random cutoff, then draw how the price moved from there to today.

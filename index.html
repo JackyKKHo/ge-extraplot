@@ -1,6 +1,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GE Extraplot</title>
+<title>Chartscape</title>
+<meta name="description" content="A daily Old School RuneScape guessing game: see an item's Grand Exchange price history up to a cutoff, then draw where the price went next.">
+<meta property="og:title" content="Chartscape">
+<meta property="og:description" content="Draw where the Grand Exchange price went next. A daily OSRS price-guessing game.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1d1812">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d1812'/%3E%3Cpath d='M4 24 L11 15 L16 19 L22 9' fill='none' stroke='%23ffb83f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22 9 L28 6' fill='none' stroke='%236fd3ff' stroke-width='3' stroke-linecap='round' stroke-dasharray='2 3'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -81,7 +87,7 @@ footer{margin-top:18px;font-size:13px;color:var(--mute)}
 
 <div class="wrap">
   <header>
-    <h1>GE Extraplot<small>See an item's GE price up to a cutoff, then draw the rest of its life to today.</small></h1>
+    <h1>Chartscape<small>See an item's GE price up to a cutoff, then draw the rest of its life to today.</small></h1>
     <nav class="tabs" aria-label="Mode">
       <button class="tab" id="t-daily" data-mode="daily">Daily</button>
       <button class="tab" id="t-practice" data-mode="practice">Practice</button>
@@ -415,7 +421,7 @@ function renderExtra(){
   b.innerHTML=`<h2>${G.mode==='daily'?'Daily #'+dailyNo():'Challenge '+esc(G.seed)}</h2><div class="big">${total().toLocaleString('en-GB')}<span> / ${(G.rounds.length*1000).toLocaleString('en-GB')}</span></div><p class="imeta">${done} of ${G.rounds.length} rounds played${G.mode==='daily'?' · new puzzle at midnight UTC':''}</p>`;
 }
 function shareText(){
-  const head=G.mode==='daily'?`GE Extraplot #${dailyNo()}`:`GE Extraplot challenge ${G.seed}`;
+  const head=G.mode==='daily'?`Chartscape #${dailyNo()}`:`Chartscape challenge ${G.seed}`;
   return `${head}${store.blind?' (blind)':''}\n${total().toLocaleString('en-GB')}/${G.rounds.length*1000}\n${G.results.map(r=>tile(r.pts)).join('')}${shareLink()}`;
 }
 function shareLink(){try{if(window.top===window&&/^https?:/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)){const u=location.origin+location.pathname;return '\n'+(G.mode==='challenge'?u+'#c-'+G.seed:u)}}catch(e){}return ''}
